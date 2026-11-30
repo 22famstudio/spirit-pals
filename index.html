@@ -37,10 +37,10 @@ const FONT = "'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif";
 // 상성: 물 > 불 > 바람 > 땅 > 전기 > 물
 const EL = {
   // Lv1은 모두 힘 1, 체력 5. 원소마다 다른 건 사거리·속도뿐
-  water:    { label:'물',   c:'#4aa8ff', beats:['fire'],     base:{ hp:5, atk:1, range:44,  spd:46, cd:1.0 } },
-  fire:     { label:'불',   c:'#ff7a3c', beats:['wind'],     base:{ hp:5, atk:1, range:44,  spd:58, cd:1.0 } },
+  water:    { label:'물',   c:'#4aa8ff', beats:['fire'],     base:{ hp:5, atk:1, range:130, spd:46, cd:1.0 } },
+  fire:     { label:'불',   c:'#ff7a3c', beats:['wind'],     base:{ hp:5, atk:1, range:120, spd:58, cd:1.0 } },
   wind:     { label:'바람', c:'#9fb4d6', beats:['earth'],    base:{ hp:5, atk:1, range:150, spd:44, cd:1.0 } },
-  earth:    { label:'땅',   c:'#9a7b55', beats:['electric'], base:{ hp:5, atk:1, range:44,  spd:40, cd:1.0 } },
+  earth:    { label:'땅',   c:'#9a7b55', beats:['electric'], base:{ hp:5, atk:1, range:120, spd:40, cd:1.0 } },
   electric: { label:'전기', c:'#ffd21f', beats:['water'],    base:{ hp:5, atk:1, range:110, spd:52, cd:1.0 } },
 };
 const ELS = ['water', 'fire', 'wind', 'earth', 'electric'];
