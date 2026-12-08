@@ -66,7 +66,6 @@ function hybridOf(a, b) {
   for (const k in HY) { const p = HY[k].pair; if ((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)) return k; }
   return null;
 }
-const band = lv => Math.floor(lv / HYBRID_LV);
 // 두 친구가 합쳐지면 무엇이 되는지 (안 되면 null)
 // 같은 원소·같은 레벨끼리만 합체: 레벨 + 1 (예: Lv23 + Lv23 = Lv24)
 function mergeResult(a, b) {
@@ -99,7 +98,9 @@ const IMGS = {};
 for (const k in SHEETS) { const im = new Image(); im.src = 'assets/' + k + '.webp'; IMGS[k] = im; }
 const BG = new Image(); BG.src = 'assets/background.webp';
 const LOBBY = new Image(); LOBBY.src = 'assets/lobby.webp';
-const hyForm = lv => lv >= MAXLV ? 4 : Math.max(0, Math.min(3, band(lv) - 1));
+// 혼합 친구 모습 5단계: Lv21~29 → 30~44 → 45~64 → 65~84 → 85~ (처음에 빨리, 뒤로 갈수록 천천히 바뀜)
+const HY_STEPS = [30, 45, 65, 85];
+const hyForm = lv => HY_STEPS.filter(v => lv >= v).length;
 // 레벨 → 그림 번호: Lv1~25는 레벨마다 새 모습, 그 뒤로는 레벨 몇 개마다 바뀜
 // 원소별로 쓸 그림 순서. 불은 시트의 Lv1~2(작은 불씨)를 빼고,
 // 서로 비슷한 불꽃(시트 Lv3~10) 중 3장만 써서 레벨이 오를 때 모습이 확 바뀌게 함
@@ -399,11 +400,44 @@ function coinIcon(x, y, r) {
   ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, Math.PI * 2); ctx.strokeStyle = '#e8a923'; ctx.stroke();
 }
 
+// 혼합 친구 뒤의 빛: 레벨이 높을수록 크고 밝게, 반짝이가 늘어나며 주위를 돎
+const auraCache = {};
+function auraImg(c) {
+  if (auraCache[c]) return auraCache[c];
+  const a = document.createElement('canvas'); a.width = a.height = 128;
+  const g = a.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, c); gr.addColorStop(0.45, c + 'aa'); gr.addColorStop(1, c + '00');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return auraCache[c] = a;
+}
+function drawPower(cx, cy, size, k, lv, t, ph) {
+  const p = Math.max(0, Math.min(1, (lv - HYBRID_LV) / (MAXLV - HYBRID_LV)));
+  const c = HY[k].c, pulse = 1 + Math.sin(t * 4 + ph) * 0.08;
+  const r = size * (0.6 + 0.3 * p) * pulse;
+  ctx.save();
+  ctx.globalAlpha *= 0.4 + 0.35 * p;
+  ctx.drawImage(auraImg(c), cx - r, cy - r, r * 2, r * 2);
+  ctx.restore();
+  // 반짝이: Lv30부터 하나씩 늘어나 최대 6개
+  const n = Math.min(6, Math.floor((lv - 18) / 12));
+  for (let i = 0; i < n; i++) {
+    const a = t * (1.2 + p) + ph + i * Math.PI * 2 / n, rx = size * (0.55 + 0.15 * p), ry = rx * 0.45;
+    const sx = cx + Math.cos(a) * rx, sy = cy + Math.sin(a) * ry, sr = 2 + p * 2.5;
+    ctx.save(); ctx.globalAlpha *= 0.6 + 0.4 * Math.sin(t * 6 + i);
+    ctx.fillStyle = '#fff'; ctx.beginPath();
+    ctx.moveTo(sx, sy - sr * 2); ctx.lineTo(sx + sr * 0.5, sy - sr * 0.5); ctx.lineTo(sx + sr * 2, sy);
+    ctx.lineTo(sx + sr * 0.5, sy + sr * 0.5); ctx.lineTo(sx, sy + sr * 2); ctx.lineTo(sx - sr * 0.5, sy + sr * 0.5);
+    ctx.lineTo(sx - sr * 2, sy); ctx.lineTo(sx - sr * 0.5, sy - sr * 0.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(sx, sy, sr * 0.45, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
 // 캐릭터 그리기: 숨쉬기·통통 튀기·흔들림 애니메이션은 여기서 만듦
 // 크기는 레벨로만 정해지고, 그림마다 들쭉날쭉한 크기는 넓이 기준으로 맞춤
 function drawUnit(x, y, k, lv, foe, opt = {}) {
   const s = opt.s || 1, t = now, ph = x * 0.071 + y * 0.037;
-  const size = (38 + lv * 0.25 + (isHybrid(k) ? 5 : 0)) * s;
+  const size = (38 + lv * 0.25 + (isHybrid(k) ? 4 + (lv - HYBRID_LV) * 0.1 : 0)) * s;
   const breathe = Math.sin(t * 3.1 + ph) * 0.035;
   const bob = Math.abs(Math.sin(t * 2.2 + ph)) * -2.5 * s;
   const sway = Math.sin(t * 1.7 + ph) * 0.04;
@@ -412,6 +446,7 @@ function drawUnit(x, y, k, lv, foe, opt = {}) {
   ctx.fillStyle = 'rgba(20,30,10,0.25)';
   ctx.beginPath(); ctx.ellipse(x, y + size * 0.5, size * 0.42 * (1 + bob / 40), size * 0.1, 0, 0, Math.PI * 2); ctx.fill();
   const img = sprite(k, spriteIndex(k, lv), foe);
+  if (isHybrid(k)) drawPower(x, y + size * 0.52 + bob - size * 0.5, size, k, lv, t, ph);
   ctx.translate(x, y + size * 0.52 + bob);
   ctx.rotate(sway);
   ctx.scale((opt.flip ? -1 : 1) * (1 - breathe * 0.6), 1 + breathe);
@@ -749,7 +784,7 @@ function drawMiddle() {
     if (k < 5) outlined('▶', x + 23, 222, 12, '#ffd23f', '#a06a00');
   });
   text('▶ 쪽을 이겨요', cx, 276, 12, '#6b4a8f');
-  text('바람·전기는 멀리서 쏴요 · Lv' + HYBRID_LV + '부터 혼합!', cx, 298, 11.5, '#6b4a8f');
+  text('모두 멀리서 쏴요 · Lv' + HYBRID_LV + '부터 혼합!', cx, 298, 11.5, '#6b4a8f');
 }
 
 function drawTop() {
